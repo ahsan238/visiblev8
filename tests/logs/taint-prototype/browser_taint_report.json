@@ -1,0 +1,190 @@
+[
+  "taint_report",
+  {
+    "dag": [
+      {
+        "id": 1,
+        "kind": "source_prop",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 132,
+        "source_api": "Navigator.userAgent",
+        "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "origin": "?"
+      },
+      {
+        "id": 2,
+        "kind": "source_prop",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 172,
+        "source_api": "Navigator.language",
+        "value": "en-US",
+        "origin": "?"
+      },
+      {
+        "id": 3,
+        "kind": "source_prop",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 211,
+        "source_api": "Navigator.platform",
+        "value": "Linux x86_64",
+        "origin": "?"
+      },
+      {
+        "id": 4,
+        "kind": "source_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 332,
+        "source_api": "getElementById",
+        "value": "{728361,HTMLCanvasElement}",
+        "origin": "?"
+      },
+      {
+        "id": 5,
+        "kind": "source_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 386,
+        "source_api": "getContext",
+        "value": "{35466,CanvasRenderingContext2D}",
+        "origin": "?"
+      },
+      {
+        "id": 6,
+        "kind": "source_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 522,
+        "source_api": "toDataURL",
+        "value": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAAAoCAYAAAC7HLUcAAAJQklEQVR4AezZBcg0xxkH8K0bdXd3b6mXulCBtlRTd4W6UneBeqlRd6PUvSHuRkhClLgLcbf/73ITNnt3+76X73u5W2...(truncated)",
+        "origin": "?"
+      },
+      {
+        "id": 7,
+        "kind": "source_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 776,
+        "source_api": "getItem",
+        "value": "tracker_uid_987654321",
+        "origin": "?"
+      },
+      {
+        "id": 8,
+        "kind": "merge",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "parents": [
+          1,
+          6
+        ],
+        "origin": "?"
+      },
+      {
+        "id": 9,
+        "kind": "merge",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "parents": [
+          8,
+          7
+        ],
+        "origin": "?"
+      },
+      {
+        "id": 10,
+        "kind": "transform_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 1180,
+        "source_api": "btoa",
+        "value": "eyJ1YSI6Ik1vemlsbGEvNS4wIChYMTE7IExpbnV4IHg4Nl82NCkgQXBwbGVXZWJLaXQvNTM3LjM2IChLSFRNTCwgbGlrZSBHZWNrbykgSGVhZGxlc3NDaHJvbWUvMTU2LjAuMC4wIFNhZmFyaS81MzcuMzYiLCJj",
+        "parents": [
+          9
+        ],
+        "origin": "?"
+      },
+      {
+        "id": 11,
+        "kind": "transform_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 1395,
+        "source_api": "fetch",
+        "value": "{295540,Promise}",
+        "parents": [
+          10
+        ],
+        "origin": "?"
+      },
+      {
+        "id": 12,
+        "kind": "source_api",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "call_site": 1894,
+        "source_api": "getElementById",
+        "value": "{972787,HTMLDivElement}",
+        "origin": "?"
+      }
+    ],
+    "flows": [
+      {
+        "origin": "?",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "script_hash": "e2cf6b7c231ebd68c5b99afcdbd782365749b9194c9dd542face4b20e88273e3",
+        "sink_call_site": 1180,
+        "sink_kind": "call",
+        "sink_target": "btoa",
+        "sink_value": "{\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36\",\"c",
+        "taint_id": 9,
+        "root_sources": [
+          "Navigator.userAgent",
+          "getItem",
+          "toDataURL"
+        ]
+      },
+      {
+        "origin": "?",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "script_hash": "e2cf6b7c231ebd68c5b99afcdbd782365749b9194c9dd542face4b20e88273e3",
+        "sink_call_site": 1395,
+        "sink_kind": "call",
+        "sink_target": "fetch",
+        "sink_value": "https://127.0.0.1:1/collect?fp=eyJ1YSI6Ik1vemlsbGEvNS4wIChYMTE7IExpbnV4IHg4Nl82NCkgQXBwbGVXZWJLaXQvNTM3LjM2IChLSFRNTCwgbGlrZSBHZWNrbykgSGVhZGxlc3NDaHJvbWUvMTU2LjAuMC4wIFNhZmFyaS81MzcuMzYiLCJj",
+        "taint_id": 10,
+        "root_sources": [
+          "Navigator.userAgent",
+          "getItem",
+          "toDataURL"
+        ],
+        "transform_path": [
+          "btoa"
+        ]
+      },
+      {
+        "origin": "?",
+        "script_url": "http://127.0.0.1:18923/browser_taint_test.html",
+        "script_id": 3,
+        "script_hash": "e2cf6b7c231ebd68c5b99afcdbd782365749b9194c9dd542face4b20e88273e3",
+        "sink_call_site": 1574,
+        "sink_kind": "set",
+        "sink_target": "Image.src",
+        "sink_value": "https://127.0.0.1:1/pixel.gif?ua=Mozilla%2F5.0%20(X11%3B%20Linux%20x86_64)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20HeadlessChrome%2F156.0.0.0%20Safari%2F537.36",
+        "taint_id": 1,
+        "root_sources": [
+          "Navigator.userAgent"
+        ]
+      }
+    ],
+    "summary": {
+      "total_sink_flows": 3,
+      "total_taint_nodes": 12
+    }
+  }
+]

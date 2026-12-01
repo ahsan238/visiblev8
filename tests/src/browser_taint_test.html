@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VisibleV8 Browser Taint Tracking Verification Page</title>
+</head>
+<body>
+  <h1>VisibleV8 Browser Taint Tracking Test</h1>
+  <canvas id="fp-canvas" width="200" height="40"></canvas>
+  <div id="status">Running...</div>
+  <script>
+    (function runTrackerTest() {
+      // 1. Browser Fingerprinting Sources (Property Gets + API Calls)
+      const ua = navigator.userAgent;
+      const lang = navigator.language;
+      const plat = navigator.platform;
+
+      // Canvas Fingerprint (API call return value -> 'r' record + 't+' source)
+      const canvas = document.getElementById("fp-canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.font = "14px Arial";
+      ctx.fillText("VV8-Fingerprint-Test-156", 5, 25);
+      const canvasData = canvas.toDataURL();
+
+      // Storage Source (API call return value)
+      try {
+        localStorage.setItem("vv8_uid", "tracker_uid_987654321");
+      } catch (e) {}
+      let storedUid = "fallback_uid_987654321";
+      try {
+        storedUid = localStorage.getItem("vv8_uid") || storedUid;
+      } catch (e) {}
+
+      // 2. Pack into Object Literal + Untainted Sibling
+      const payload = {
+        ua: ua,
+        canvas: canvasData.slice(0, 48),
+        uid: storedUid,
+        cleanField: "completely_benign_static_string"
+      };
+
+      // 3. Serialize & Encode via Native Builtins
+      const serialized = JSON.stringify(payload);
+      const encoded = btoa(serialized.slice(0, 120));
+      const beaconUrl = "https://127.0.0.1:1/collect?fp=" + encodeURIComponent(encoded);
+
+      // 4. Exfiltration Sinks
+      // Sink A: fetch() with tainted URL
+      try {
+        fetch(beaconUrl).catch(() => {});
+      } catch (e) {}
+
+      // Sink B: Image pixel exfiltration (HTMLImageElement.src property set)
+      const img = new Image();
+      img.src = "https://127.0.0.1:1/pixel.gif?ua=" + encodeURIComponent(ua);
+
+      // Sink C: Control untainted sink (should NOT fire t!)
+      const cleanImg = new Image();
+      cleanImg.src = "https://127.0.0.1:1/clean.gif?v=" + payload.cleanField;
+
+      // Sink D: DOM sink (innerHTML with tainted vs untainted)
+      document.getElementById("status").textContent = "Done: " + payload.cleanField;
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+~0x1bc800174000
+@?
+$3:"/home/azafar2/visiblev8-tracker/tests/src/taint_tracker_sim.js":// VisibleV8 Sound Taint Tracking Benchmark & Verification Suite\x0a// Tests 8 real-world tracker & precision scenarios\:\x0a//   1. Direct Host Property Source -> API Call Sink\x0a//   2. String Concatenation Propagation\x0a//   3. Multi-Source Fingerprinting Combination (DAG Taint Merge t~)\x0a//   4. Object Literal & Array Literal Container Hopping ({ device\: ua }, [ua])\x0a//   5. Sibling Property Isolation (state.untracked MUST NOT be over-tainted!)\x0a//   6. Native Builtins\: JSON.stringify(payload), encodeURIComponent(ua), [ua, cookie].join("|"), ua.slice()\x0a//   7. API Call Return Value Logging ('r' record + 't+' source on read())\x0a//   8. Control Checks (Untainted strings, clean globals, unrelated functions MUST NOT trigger t!)\x0a\x0avar global = (function() { return this; })();\x0a\x0a// Seed mock host/global fingerprinting properties on the global object\x0aglobal.mockUserAgent = "Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0";\x0aglobal.mockCookie    = "session_id=9f8e7d6c5b4a3210;uetvid=abc123xyz";\x0a\x0a// 1. Direct Source -> Sink\x0avar ua = global.mockUserAgent;\x0aprint(ua);\x0a\x0a// 2. String Concatenation\x0avar beaconUrl = "https\://tracker.example.com/collect?ua=" + ua + "&v=1";\x0aprint(beaconUrl);\x0a\x0a// 3. Multi-Source Fingerprinting Merge (t~)\x0avar cookie = global.mockCookie;\x0avar combinedFingerprint = ua + "||" + cookie;\x0aprint(combinedFingerprint);\x0a\x0a// 4. Object Literal & Array Literal Container Hopping\x0avar litObj = { device\: ua, cleanProp\: "harmless_sibling_value" };\x0avar litArr = [ua, "clean_array_item"];\x0aprint(litObj);          // MUST trigger t! (container_taint)\x0aprint(litArr);          // MUST trigger t! (container_taint)\x0a\x0a// 5. Sibling Property Isolation (NO Over-Tainting!)\x0avar cleanSibling = litObj.cleanProp;\x0aprint(cleanSibling);    // MUST NOT trigger t!\x0avar cleanElem = litArr[1];\x0aprint(cleanElem);       // MUST NOT trigger t!\x0a\x0a// 6. Native Builtin Propagation (JSON.stringify, encodeURIComponent, Array.join, String.slice)\x0avar jsonPayload = JSON.stringify(litObj);\x0aprint(jsonPayload);     // MUST trigger t! (propagated from litObj container_taint)\x0a\x0avar encodedUa = encodeURIComponent(ua);\x0aprint(encodedUa);       // MUST trigger t!\x0a\x0avar joined = [ua, cookie].join("|");\x0aprint(joined);          // MUST trigger t!\x0a\x0avar sliced = ua.slice(0, 15);\x0aprint(sliced);          // MUST trigger t!\x0a\x0a// 7. Control Checks (Untainted Data & Unrelated Function Calls)\x0afunction getCleanConstant() {\x0a  return "clean_function_return_value";\x0a}\x0avar cleanRet = getCleanConstant();\x0aprint(cleanRet);        // MUST NOT trigger t!\x0avar cleanMsg = "hello_clean_" + "world_1234";\x0aprint(cleanMsg);        // MUST NOT trigger t!\x0a
+!3
+s864:{383184,Object}:"mockUserAgent":"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0"
+s938:{383184,Object}:"mockCookie":"session_id=9f8e7d6c5b4a3210;uetvid=abc123xyz"
+g1033:{383184,Object}:"mockUserAgent":"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0"
+t+1:1033:{383184,Object}:"mockUserAgent"
+c1048:%print:{383184,Object}:"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0"
+t!1048:c:%print:0:1
+c1160:%print:{383184,Object}:"https\://tracker.example.com/collect?ua=Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0&v=1"
+t!1160:c:%print:0:1
+g1244:{383184,Object}:"mockCookie":"session_id=9f8e7d6c5b4a3210;uetvid=abc123xyz"
+t+2:1244:{383184,Object}:"mockCookie"
+t~3:1:2
+c1302:%print:{383184,Object}:"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0||session_id=9f8e7d6c5b4a3210;uetvid=abc123xyz"
+t!1302:c:%print:0:3
+c1491:%print:{383184,Object}:{460293,device\:"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0",cleanProp\:"harmless_sibling_value"}
+t!1491:c:%print:0:1
+c1552:%print:{383184,Object}:{407644,0\:"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0",1\:"clean_array_item"}
+t!1552:c:%print:0:1
+c1704:%print:{383184,Object}:"harmless_sibling_value"
+c1778:%print:{383184,Object}:"clean_array_item"
+c1964:%print:{383184,Object}:"{"device"\:"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0","cleanProp"\:"harmless_sibling_value"}"
+t!1964:c:%print:0:1
+c2089:%print:{383184,Object}:"Mozilla%2F5.0%20(X11%3B%20Linux%20x86_64)%20VisibleV8%2F156.0"
+t!2089:c:%print:0:1
+c2170:%print:{383184,Object}:"Mozilla/5.0 (X11; Linux x86_64) VisibleV8/156.0|session_id=9f8e7d6c5b4a3210;uetvid=abc123xyz"
+t!2170:c:%print:0:2
+c2244:%print:{383184,Object}:"Mozilla/5.0 (X1"
+t!2244:c:%print:0:1
+c2460:%print:{383184,Object}:"clean_function_return_value"
+c2553:%print:{383184,Object}:"hello_clean_world_1234"

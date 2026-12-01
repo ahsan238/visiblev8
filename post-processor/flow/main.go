@@ -37,6 +37,10 @@ func NewAggregator() (core.Aggregator, error) {
 }
 
 func (agg *flowAggregator) IngestRecord(ctx *core.ExecutionContext, lineNumber int, op byte, fields []string) error {
+	if op == 'r' || op == 't' {
+		// VisibleV8 taint/return-value records are handled by the taint aggregator
+		return nil
+	}
 	if (ctx.Script != nil) && !ctx.Script.VisibleV8 && (ctx.Origin.Origin != "") {
 		offset, err := strconv.Atoi(fields[0])
 		if err != nil {
@@ -55,6 +59,9 @@ func (agg *flowAggregator) IngestRecord(ctx *core.ExecutionContext, lineNumber i
 			member, _ = core.StripQuotes(fields[1])
 
 			member = strings.TrimPrefix(member, "%")
+		case 'r', 't':
+			// VisibleV8 taint/return-value records are handled by the taint aggregator
+			return nil
 		default:
 			return fmt.Errorf("%d: invalid mode '%c'; fields: %v", lineNumber, op, fields)
 		}

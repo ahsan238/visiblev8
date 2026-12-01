@@ -1,0 +1,67 @@
+~0x1334004e8000
+@?
+$3:"http\://127.0.0.1\:18923/browser_taint_test.html":\x0a    (function runTrackerTest() {\x0a      // 1. Browser Fingerprinting Sources (Property Gets + API Calls)\x0a      const ua = navigator.userAgent;\x0a      const lang = navigator.language;\x0a      const plat = navigator.platform;\x0a\x0a      // Canvas Fingerprint (API call return value -> 'r' record + 't+' source)\x0a      const canvas = document.getElementById("fp-canvas");\x0a      const ctx = canvas.getContext("2d");\x0a      ctx.font = "14px Arial";\x0a      ctx.fillText("VV8-Fingerprint-Test-156", 5, 25);\x0a      const canvasData = canvas.toDataURL();\x0a\x0a      // Storage Source (API call return value)\x0a      try {\x0a        localStorage.setItem("vv8_uid", "tracker_uid_987654321");\x0a      } catch (e) {}\x0a      let storedUid = "fallback_uid_987654321";\x0a      try {\x0a        storedUid = localStorage.getItem("vv8_uid") || storedUid;\x0a      } catch (e) {}\x0a\x0a      // 2. Pack into Object Literal + Untainted Sibling\x0a      const payload = {\x0a        ua\: ua,\x0a        canvas\: canvasData.slice(0, 48),\x0a        uid\: storedUid,\x0a        cleanField\: "completely_benign_static_string"\x0a      };\x0a\x0a      // 3. Serialize & Encode via Native Builtins\x0a      const serialized = JSON.stringify(payload);\x0a      const encoded = btoa(serialized.slice(0, 120));\x0a      const beaconUrl = "https\://127.0.0.1\:1/collect?fp=" + encodeURIComponent(encoded);\x0a\x0a      // 4. Exfiltration Sinks\x0a      // Sink A\: fetch() with tainted URL\x0a      try {\x0a        fetch(beaconUrl).catch(() => {});\x0a      } catch (e) {}\x0a\x0a      // Sink B\: Image pixel exfiltration (HTMLImageElement.src property set)\x0a      const img = new Image();\x0a      img.src = "https\://127.0.0.1\:1/pixel.gif?ua=" + encodeURIComponent(ua);\x0a\x0a      // Sink C\: Control untainted sink (should NOT fire t!)\x0a      const cleanImg = new Image();\x0a      cleanImg.src = "https\://127.0.0.1\:1/clean.gif?v=" + payload.cleanField;\x0a\x0a      // Sink D\: DOM sink (innerHTML with tainted vs untainted)\x0a      document.getElementById("status").textContent = "Done\: " + payload.cleanField;\x0a    })();\x0a  
+!3
+g132:{974400,Navigator}:"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+t+1:132:{974400,Navigator}:"userAgent"
+g172:{974400,Navigator}:"language":"en-US"
+t+2:172:{974400,Navigator}:"language"
+g211:{974400,Navigator}:"platform":"Linux x86_64"
+t+3:211:{974400,Navigator}:"platform"
+g332:{415009,HTMLDocument}:"getElementById":%getElementById
+c332:%getElementById:{415009,HTMLDocument}:"fp-canvas"
+r332:%getElementById:{728361,HTMLCanvasElement}
+t+4:332:api:%getElementById
+g386:{728361,HTMLCanvasElement}:"getContext":%getContext
+c386:%getContext:{728361,HTMLCanvasElement}:"2d"
+r386:%getContext:{35466,CanvasRenderingContext2D}
+t+5:386:api:%getContext
+s419:{35466,CanvasRenderingContext2D}:"font":"14px Arial"
+g445:{35466,CanvasRenderingContext2D}:"fillText":%fillText
+c445:%fillText:{35466,CanvasRenderingContext2D}:"VV8-Fingerprint-Test-156":5:25
+g522:{728361,HTMLCanvasElement}:"toDataURL":%toDataURL
+c522:%toDataURL:{728361,HTMLCanvasElement}
+r522:%toDataURL:"data\:image/png;base64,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"
+t+6:522:api:%toDataURL
+g617:{797295,Storage}:"setItem":%setItem
+c617:%setItem:{797295,Storage}:"vv8_uid":"tracker_uid_987654321"
+g776:{797295,Storage}:"getItem":%getItem
+c776:%getItem:{797295,Storage}:"vv8_uid"
+r776:%getItem:"tracker_uid_987654321"
+t+7:776:api:%getItem
+t~8:1:6
+t~9:8:7
+c1180:%btoa:{550131,Window}:"{"ua"\:"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36","c"
+t!1180:c:%btoa:0:9
+r1180:%btoa:"eyJ1YSI6Ik1vemlsbGEvNS4wIChYMTE7IExpbnV4IHg4Nl82NCkgQXBwbGVXZWJLaXQvNTM3LjM2IChLSFRNTCwgbGlrZSBHZWNrbykgSGVhZGxlc3NDaHJvbWUvMTU2LjAuMC4wIFNhZmFyaS81MzcuMzYiLCJj"
+t+10:1180:api:%btoa
+c1395:%fetch:{550131,Window}:"https\://127.0.0.1\:1/collect?fp=eyJ1YSI6Ik1vemlsbGEvNS4wIChYMTE7IExpbnV4IHg4Nl82NCkgQXBwbGVXZWJLaXQvNTM3LjM2IChLSFRNTCwgbGlrZSBHZWNrbykgSGVhZGxlc3NDaHJvbWUvMTU2LjAuMC4wIFNhZmFyaS81MzcuMzYiLCJj"
+t!1395:c:%fetch:0:10
+r1395:%fetch:{295540,Promise}
+t+11:1395:api:%fetch
+n1547:%Image
+s1574:{351269,Image}:"src":"https\://127.0.0.1\:1/pixel.gif?ua=Mozilla%2F5.0%20(X11%3B%20Linux%20x86_64)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20HeadlessChrome%2F156.0.0.0%20Safari%2F537.36"
+t!1574:s:{351269,Image}:"src":1
+n1723:%Image
+s1755:{911444,Image}:"src":"https\://127.0.0.1\:1/clean.gif?v=completely_benign_static_string"
+g1894:{415009,HTMLDocument}:"getElementById":%getElementById
+c1894:%getElementById:{415009,HTMLDocument}:"status"
+r1894:%getElementById:{972787,HTMLDivElement}
+t+12:1894:api:%getElementById
+s1931:{972787,HTMLDivElement}:"textContent":"Done\: completely_benign_static_string"
+$4:"":(document.doctype ? new XMLSerializer().serializeToString(document.doctype) + '\\n' \: '') + document.documentElement.outerHTML
+!4
+g10:{415009,HTMLDocument}:"doctype":{390992,DocumentType}
+t+13:10:{415009,HTMLDocument}:"doctype"
+n20:%XMLSerializer
+g40:{902330,XMLSerializer}:"serializeToString":%serializeToString
+g67:{415009,HTMLDocument}:"doctype":{390992,DocumentType}
+c40:%serializeToString:{902330,XMLSerializer}:{390992,DocumentType}
+t!40:c:%serializeToString:0:13
+r40:%serializeToString:"<!DOCTYPE html>"
+t+14:40:api:%serializeToString
+g100:{415009,HTMLDocument}:"documentElement":{94906,HTMLHtmlElement}
+t+15:100:{415009,HTMLDocument}:"documentElement"
+g116:{94906,HTMLHtmlElement}:"outerHTML":"<html lang="en"><head>\x0a  <meta charset="UTF-8">\x0a  <title>VisibleV8 Browser Taint Tracking Verification Page</title>\x0a</head>\x0a<body>\x0a  <h1>VisibleV8 Browser Taint Tracking Test</h1>\x0a  <canvas id="fp-canvas" width="200" height="40"></canvas>\x0a  <div id="status">Done\: completely_benign_static_string</div>\x0a  <script>\x0a    (function runTrackerTest() {\x0a      // 1. Browser Fingerprinting Sources (Property Gets + API Calls)\x0a      const ua = navigator.userAgent;\x0a      const lang = navigator.language;\x0a      const plat = navigator.platform;\x0a\x0a      // Canvas Fingerprint (API call return value -> 'r' record + 't+' source)\x0a      const canvas = document.getElementById("fp-canvas");\x0a      const ctx = canvas.getContext("2d");\x0a      ctx.font = "14px Arial";\x0a      ctx.fillText("VV8-Fingerprint-Test-156", 5, 25);\x0a      const canvasData = canvas.toDataURL();\x0a\x0a      // Storage Source (API call return value)\x0a      try {\x0a        localStorage.setItem("vv8_uid", "tracker_uid_987654321");\x0a      } catch (e) {}\x0a      let storedUid = "fallback_uid_987654321";\x0a      try {\x0a        storedUid = localStorage.getItem("vv8_uid") || storedUid;\x0a      } catch (e) {}\x0a\x0a      // 2. Pack into Object Literal + Untainted Sibling\x0a      const payload = {\x0a        ua\: ua,\x0a        canvas\: canvasData.slice(0, 48),\x0a        uid\: storedUid,\x0a        cleanField\: "completely_benign_static_string"\x0a      };\x0a\x0a      // 3. Serialize & Encode via Native Builtins\x0a      const serialized = JSON.stringify(payload);\x0a      const encoded = btoa(serialized.slice(0, 120));\x0a      const beaconUrl = "https\://127.0.0.1\:1/collect?fp=" + encodeURIComponent(encoded);\x0a\x0a      // 4. Exfiltration Sinks\x0a      // Sink A\: fetch() with tainted URL\x0a      try {\x0a        fetch(beaconUrl).catch(() => {});\x0a      } catch (e) {}\x0a\x0a      // Sink B\: Image pixel exfiltration (HTMLImageElement.src property set)\x0a      const img = new Image();\x0a      img.src = "https\://127.0.0.1\:1/pixel.gif?ua=" + encodeURIComponent(ua);\x0a\x0a      // Sink C\: Control untainted sink (should NOT fire t!)\x0a      const cleanImg = new Image();\x0a      cleanImg.src = "https\://127.0.0.1\:1/clean.gif?v=" + payload.cleanField;\x0a\x0a      // Sink D\: DOM sink (innerHTML with tainted vs untainted)\x0a      document.getElementById("status").textContent = "Done\: " + payload.cleanField;\x0a    })();\x0a  </script>\x0a\x0a\x0a</body></html>"
+t+16:116:{94906,HTMLHtmlElement}:"outerHTML"
+t~17:14:16
