@@ -7,3 +7,4 @@ builder/.env
 benchmarks/layer2/lists/
 benchmarks/brave_comparison/raw/
 benchmarks/brave_comparison/*.txt
+dist/
