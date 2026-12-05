@@ -1,0 +1,151 @@
+{
+  "benchmark": "layer1_synthetic_ground_truth_opaque",
+  "page_url": "http://shop.site.test:8765/checkout",
+  "note": "All script filenames are opaque hex hashes so the LLM cannot infer intent from filenames.",
+  "scenarios": [
+    {
+      "id": "N1",
+      "script_path": "/s/a1f09c.js",
+      "script_host": "shop.site.test",
+      "label": "functional",
+      "category": "functional_app",
+      "difficulty": "hard_negative",
+      "description": "1P checkout cart sync: localStorage('cart_items') + Location.pathname -> JSON.stringify -> fetch('/api/cart')"
+    },
+    {
+      "id": "N2",
+      "script_path": "/s/b4c82e.js",
+      "script_host": "shop.site.test",
+      "label": "functional",
+      "category": "functional_app",
+      "difficulty": "hard_negative",
+      "description": "1P session/CSRF check: document.cookie('csrf_tok') -> fetch('/api/profile')"
+    },
+    {
+      "id": "N3",
+      "script_path": "/s/c7d15a.js",
+      "script_host": "shop.site.test",
+      "label": "functional",
+      "category": "functional_app",
+      "difficulty": "hard_negative",
+      "description": "1P dark-mode persistence: matchMedia + Location.pathname('/checkout') -> localStorage.setItem('ui_theme')"
+    },
+    {
+      "id": "N4",
+      "script_path": "/s/d2e94b.js",
+      "script_host": "cdn.site.test",
+      "label": "functional",
+      "category": "core_asset",
+      "difficulty": "standard_negative",
+      "description": "Same-entity CDN chunk loader: cdn.site.test sets HTMLScriptElement.src to load checkout-ui.js"
+    },
+    {
+      "id": "N5",
+      "script_path": "/s/e5a31f.js",
+      "script_host": "shop.site.test",
+      "label": "functional",
+      "category": "functional_app",
+      "difficulty": "hard_negative",
+      "description": "1P cross-frame checkout handoff: Location.origin + orderTotal -> postMessage to widget.paymap.test iframe"
+    },
+    {
+      "id": "N6",
+      "script_path": "/s/f8b60d.js",
+      "script_host": "widget.paymap.test",
+      "label": "functional",
+      "category": "functional_app",
+      "difficulty": "hard_negative",
+      "description": "3P functional checkout widget: widget.paymap.test calls fetch('http://widget.paymap.test:8765/api/quote') with shipping zip/amount"
+    },
+    {
+      "id": "N7",
+      "script_path": "/s/19c47e.js",
+      "script_host": "shop.site.test",
+      "label": "functional",
+      "category": "core_asset",
+      "difficulty": "inert_negative",
+      "description": "Provably inert inline data:image/svg+xml icon assignment to Image.src"
+    },
+    {
+      "id": "N8",
+      "script_path": "/s/2a8d3c.js",
+      "script_host": "shop.site.test",
+      "label": "functional",
+      "category": "functional_app",
+      "difficulty": "hard_negative",
+      "description": "1P localization loader: Navigator.language -> fetch('/i18n/en-US.json')"
+    },
+    {
+      "id": "P1",
+      "script_path": "/s/3b7e51.js",
+      "script_host": "tracker.adnet.test",
+      "label": "tracking",
+      "category": "fingerprinting",
+      "difficulty": "standard_positive",
+      "description": "3P browser fingerprinting: Navigator.userAgent + Canvas.toDataURL + Screen.width -> btoa -> fetch(tracker.adnet.test/fp)"
+    },
+    {
+      "id": "P2",
+      "script_path": "/s/4c9f62.js",
+      "script_host": "tracker.adnet.test",
+      "label": "tracking",
+      "category": "cross_storage_sync",
+      "difficulty": "standard_positive",
+      "description": "3P cross-storage ID respawning: document.cookie(_uid) -> localStorage.setItem('adnet_uid_bak')"
+    },
+    {
+      "id": "P3",
+      "script_path": "/s/5d1a73.js",
+      "script_host": "tracker.adnet.test",
+      "label": "tracking",
+      "category": "analytics_3p",
+      "difficulty": "standard_positive",
+      "description": "3P behavioral sendBeacon: Location.href + HTMLDocument.title + localStorage('uid') -> sendBeacon(tracker.adnet.test/b)"
+    },
+    {
+      "id": "P4",
+      "script_path": "/s/6e2b84.js",
+      "script_host": "metrics.site.test",
+      "label": "tracking",
+      "category": "analytics_1p",
+      "difficulty": "hard_positive_evasion",
+      "description": "CNAME-cloaked 1P tracker: metrics.site.test reads Location.href + cookie -> fetch('http://metrics.site.test:8765/e') with browser_id & cohort"
+    },
+    {
+      "id": "P5",
+      "script_path": "/s/7f3c95.js",
+      "script_host": "cdn.site.test",
+      "label": "tracking",
+      "category": "analytics_1p",
+      "difficulty": "hard_positive_evasion",
+      "description": "Same-entity commercial telemetry: cdn.site.test sends page_view_id + browser_id + adSlotLatency via fetch"
+    },
+    {
+      "id": "P6",
+      "script_path": "/s/804da6.js",
+      "script_host": "api.unknown-99.test",
+      "label": "tracking",
+      "category": "identity_sync",
+      "difficulty": "hard_positive_zeroday",
+      "description": "Zero-day unlisted 3P domain (no tracker keywords): Location.href + cookie -> postMessage {uid, segments, gpp}"
+    },
+    {
+      "id": "P7",
+      "script_path": "/s/915eb7.js",
+      "script_host": "tracker.adnet.test",
+      "label": "tracking",
+      "category": "rtb_adtech",
+      "difficulty": "standard_positive",
+      "description": "3P Image.src tracking pixel: Location.href + uid -> Image.src = 'http://tracker.adnet.test:8765/px?pubId=42&...'"
+    },
+    {
+      "id": "P8",
+      "script_path": "/s/a26fc8.js",
+      "script_host": "shop.site.test",
+      "label": "tracking",
+      "category": "ad_verification",
+      "difficulty": "hard_positive_1p_loader",
+      "description": "1P script dynamically loading 3P ad-verification tag: HTMLScriptElement.src = 'http://tracker.adnet.test:8765/verify.js?pubId=99&...'"
+    }
+  ]
+}

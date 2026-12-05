@@ -84,7 +84,7 @@ if [[ "$7" -eq 0 ]]; then
     IDLDATA=0
 fi
 
-WD="/tmp/$VERSION"
+WD="/build/$VERSION"
 DP="$(pwd)/depot_tools"
 
 

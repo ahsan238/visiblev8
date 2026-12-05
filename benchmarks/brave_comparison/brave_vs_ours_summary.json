@@ -1,0 +1,580 @@
+{
+  "experiment": "brave_shields_vs_vv8_qwen3_rules_50sites",
+  "elapsed_sec": 127.3,
+  "our_rules_count": 163,
+  "our_rules_sample": [
+    "||09e067cb0a19f53e8885f8f2f5ec3eca.safeframe.googlesyndication.com^$third-party",
+    "||6a1003da35c3669e6b015aa0fedb5147.safeframe.googlesyndication.com^$third-party",
+    "||713-xsc-918.mktoresp.com^$third-party",
+    "||790-ssb-375.mktoresp.com^$third-party",
+    "||a.ad.gt^$third-party",
+    "||a.pub.network^$third-party",
+    "||a4a632f36887b2629a1ca45340c94662.safeframe.googlesyndication.com^$third-party",
+    "||ad-delivery.net^$third-party",
+    "||ad.doubleclick.net^$third-party",
+    "||ads.jetpackdigital.com^$third-party",
+    "||ads.pubmatic.com^$third-party",
+    "||agent.intentiq.com^$third-party",
+    "||aka.clipcentric.com^$third-party",
+    "||analytics.google.com^$third-party",
+    "||analytics.optidigital.com^$third-party",
+    "||analytics.tiktok.com^$third-party",
+    "||api.company-target.com^$third-party",
+    "||api.permutive.app^$third-party",
+    "||assets.thdstatic.com/analytics/sync",
+    "||assets.thdstatic.com/data-collection/v6.0.117",
+    "||b.6sc.co^$third-party",
+    "||bd1cec50-00d1-4ce9-9572-785857419a1e.edge.permutive.app^$third-party",
+    "||beacon.taboola.com^$third-party",
+    "||btloader.com^$third-party",
+    "||c.amazon-adsystem.com^$third-party",
+    "||c.pub.network^$third-party",
+    "||castlereach.com^$third-party",
+    "||cdn.adsafeprotected.com^$third-party",
+    "||cdn.amplitude.com^$third-party",
+    "||cdn.confiant-integrations.net^$third-party"
+  ],
+  "level_a_vv8_539_flows": {
+    "quadrant_vs_brave_privacy": {
+      "both_block": 168,
+      "only_our_rules": 135,
+      "neither": 188,
+      "only_brave_privacy": 48
+    },
+    "layer3_gold_weighted_scores": {
+      "our_rules_weighted": {
+        "precision": 0.824,
+        "recall": 0.834,
+        "f1": 0.829,
+        "fpr": 0.253,
+        "fnr": 0.166,
+        "est_TP": 263.7,
+        "est_FP": 56.3,
+        "est_TN": 166.7,
+        "est_FN": 52.3
+      },
+      "brave_privacy_weighted": {
+        "precision": 0.89,
+        "recall": 0.459,
+        "f1": 0.605,
+        "fpr": 0.081,
+        "fnr": 0.541,
+        "est_TP": 145.0,
+        "est_FP": 18.0,
+        "est_TN": 205.0,
+        "est_FN": 171.0
+      },
+      "brave_full_shields_weighted": {
+        "precision": 0.922,
+        "recall": 0.79,
+        "f1": 0.851,
+        "fpr": 0.094,
+        "fnr": 0.21,
+        "est_TP": 249.6,
+        "est_FP": 21.0,
+        "est_TN": 202.0,
+        "est_FN": 66.4
+      }
+    },
+    "top_only_brave_privacy_hosts": [
+      [
+        "gtm.mozilla.org",
+        9
+      ],
+      [
+        "analytics.python.org",
+        3
+      ],
+      [
+        "prd.jwpltx.com",
+        2
+      ],
+      [
+        "bam.nr-data.net",
+        2
+      ],
+      [
+        "b.www.walmart.com",
+        2
+      ],
+      [
+        "www.cloudflare.com",
+        2
+      ],
+      [
+        "secure.cdn.fastclick.net",
+        1
+      ],
+      [
+        "static.cloudflareinsights.com",
+        1
+      ],
+      [
+        "assets.adobedtm.com",
+        1
+      ],
+      [
+        "www.bbc.com",
+        1
+      ],
+      [
+        "a4621041136.cdn.optimizely.com",
+        1
+      ],
+      [
+        "www.bestbuy.com",
+        1
+      ],
+      [
+        "tag.getamigo.io",
+        1
+      ],
+      [
+        "www.bbc.com_oeu1796109173493r0.22128251510463293$$27302320011$$tracker_optimizely",
+        1
+      ],
+      [
+        "huggingface.co",
+        1
+      ],
+      [
+        "www.bbc.com_oeu1796109173493r0.22128251510463293$$27302320011$$layer_states",
+        1
+      ],
+      [
+        "www.bbc.com_oeu1796109173493r0.22128251510463293$$27302320011$$visitor_profile",
+        1
+      ],
+      [
+        "www.bbc.com_oeu1796109173493r0.22128251510463293$$27302320011$$variation_map",
+        1
+      ],
+      [
+        "www.bbc.com_oeu1796109173493r0.22128251510463293$$27302320011$$layer_map",
+        1
+      ],
+      [
+        "www.bbc.com_oeu1796109173493r0.22128251510463293$$27302320011$$contextual_mab",
+        1
+      ]
+    ],
+    "top_only_our_rules_hosts": [
+      [
+        "ep2.adtrafficquality.google",
+        8
+      ],
+      [
+        "securepubads.g.doubleclick.net",
+        7
+      ],
+      [
+        "i5.walmartimages.com",
+        7
+      ],
+      [
+        "pagead2.googlesyndication.com",
+        5
+      ],
+      [
+        "cdn.id5-sync.com",
+        5
+      ],
+      [
+        "assets.thdstatic.com",
+        5
+      ],
+      [
+        "static.adsafeprotected.com",
+        4
+      ],
+      [
+        "a.pub.network",
+        4
+      ],
+      [
+        "client.px-cloud.net",
+        4
+      ],
+      [
+        "pixel.adsafeprotected.com",
+        3
+      ],
+      [
+        "fundingchoicesmessages.google.com",
+        3
+      ],
+      [
+        "imasdk.googleapis.com",
+        3
+      ],
+      [
+        "nexus.ensighten.com",
+        3
+      ],
+      [
+        "staticjs.adsafeprotected.com",
+        2
+      ],
+      [
+        "tpc.googlesyndication.com",
+        2
+      ],
+      [
+        "cdn.delivrfy.cloud",
+        2
+      ],
+      [
+        "ads.pubmatic.com",
+        2
+      ],
+      [
+        "eus.rubiconproject.com",
+        2
+      ],
+      [
+        "token.rubiconproject.com",
+        2
+      ],
+      [
+        "pixel.rubiconproject.com",
+        2
+      ]
+    ]
+  },
+  "level_b_full_http_50_sites": {
+    "sites_crawled": 50,
+    "sites_ok": 38,
+    "sites_timeout": 12,
+    "total_http_requests": 14440,
+    "quadrant_vs_brave_privacy": {
+      "neither": 9588,
+      "only_brave_privacy": 1989,
+      "only_our_rules": 2184,
+      "both_block": 679
+    },
+    "quadrant_vs_brave_full_shields": {
+      "neither": 5785,
+      "only_brave_full": 5792,
+      "both_block": 2665,
+      "only_our_rules": 198
+    },
+    "only_brave_privacy_resource_types": {
+      "other": 1108,
+      "xmlhttprequest": 553,
+      "image": 148,
+      "script": 179,
+      "stylesheet": 1
+    },
+    "only_brave_privacy_root_causes": {
+      "non_js_pixel_or_unseen_endpoint": 1697,
+      "js_unseen_or_truncated_past_top25": 108,
+      "seen_in_vv8_but_not_flagged_or_1p_path": 184
+    },
+    "top_25_only_brave_privacy_domains": [
+      [
+        "x.bidswitch.net",
+        179
+      ],
+      [
+        "match.prod.bidr.io",
+        88
+      ],
+      [
+        "pixel.tapad.com",
+        75
+      ],
+      [
+        "rtb-csync.smartadserver.com",
+        60
+      ],
+      [
+        "ssp-sync.criteo.com",
+        58
+      ],
+      [
+        "ap.lijit.com",
+        49
+      ],
+      [
+        "pixel-sync.sitescout.com",
+        49
+      ],
+      [
+        "sync-tm.everesttech.net",
+        47
+      ],
+      [
+        "assets.adobedtm.com",
+        44
+      ],
+      [
+        "dpm.demdex.net",
+        37
+      ],
+      [
+        "t.adx.opera.com",
+        37
+      ],
+      [
+        "www.google.com",
+        35
+      ],
+      [
+        "b1sync.outbrain.com",
+        33
+      ],
+      [
+        "capi.connatix.com",
+        32
+      ],
+      [
+        "cs.media.net",
+        31
+      ],
+      [
+        "cs.admanmedia.com",
+        30
+      ],
+      [
+        "syncingbridge.com",
+        30
+      ],
+      [
+        "beacon.lynx.cognitivlabs.com",
+        29
+      ],
+      [
+        "ms-cookie-sync.presage.io",
+        29
+      ],
+      [
+        "sb.scorecardresearch.com",
+        29
+      ],
+      [
+        "ssbsync.smartadserver.com",
+        28
+      ],
+      [
+        "ssbsync-global.smartadserver.com",
+        27
+      ],
+      [
+        "uipglob.semasio.net",
+        26
+      ],
+      [
+        "pixel.onaudience.com",
+        25
+      ],
+      [
+        "um.simpli.fi",
+        25
+      ]
+    ],
+    "top_25_only_our_rules_vs_brave_privacy": [
+      [
+        "sync.technoratimedia.com",
+        234
+      ],
+      [
+        "onetag-sys.com",
+        201
+      ],
+      [
+        "s.amazon-adsystem.com",
+        177
+      ],
+      [
+        "s.seedtag.com",
+        155
+      ],
+      [
+        "cs-server-s2s.yellowblue.io",
+        133
+      ],
+      [
+        "pixel.rubiconproject.com",
+        121
+      ],
+      [
+        "nodeassets.nbcnews.com",
+        99
+      ],
+      [
+        "ib.adnxs.com",
+        81
+      ],
+      [
+        "eus.rubiconproject.com",
+        76
+      ],
+      [
+        "token.rubiconproject.com",
+        72
+      ],
+      [
+        "ads.pubmatic.com",
+        68
+      ],
+      [
+        "prebid-match.dotomi.com",
+        68
+      ],
+      [
+        "securepubads.g.doubleclick.net",
+        63
+      ],
+      [
+        "rtb.mfadsrvr.com",
+        47
+      ],
+      [
+        "cs-tam.yellowblue.io",
+        44
+      ],
+      [
+        "simage4.pubmatic.com",
+        40
+      ],
+      [
+        "pixel-us-east.rubiconproject.com",
+        40
+      ],
+      [
+        "et-c-ash.33across.com",
+        37
+      ],
+      [
+        "pagead2.googlesyndication.com",
+        29
+      ],
+      [
+        "rtb.openx.net",
+        27
+      ],
+      [
+        "www.stanford.edu",
+        26
+      ],
+      [
+        "pixel.adsafeprotected.com",
+        25
+      ],
+      [
+        "ad.doubleclick.net",
+        24
+      ],
+      [
+        "id5-sync.com",
+        23
+      ],
+      [
+        "dt.adsafeprotected.com",
+        20
+      ]
+    ],
+    "top_25_only_our_rules_vs_brave_full": [
+      [
+        "nodeassets.nbcnews.com",
+        99
+      ],
+      [
+        "www.stanford.edu",
+        26
+      ],
+      [
+        "maestro-ue1.tps.dv.tech",
+        13
+      ],
+      [
+        "s.w-x.co",
+        7
+      ],
+      [
+        "cdn.delivrfy.cloud",
+        5
+      ],
+      [
+        "client.px-cloud.net",
+        5
+      ],
+      [
+        "ift.px-cloud.net",
+        5
+      ],
+      [
+        "cdn.segment.com",
+        5
+      ],
+      [
+        "m.stripe.network",
+        4
+      ],
+      [
+        "assets.thdstatic.com",
+        4
+      ],
+      [
+        "imasdk.googleapis.com",
+        3
+      ],
+      [
+        "siteintercept.qualtrics.com",
+        3
+      ],
+      [
+        "globalservices.conde.digital",
+        3
+      ],
+      [
+        "nexus.ensighten.com",
+        2
+      ],
+      [
+        "tracking.jetpackdigital.com",
+        2
+      ],
+      [
+        "securepubads.g.doubleclick.net",
+        2
+      ],
+      [
+        "cdn.fusion-platform.com",
+        1
+      ],
+      [
+        "pubads.g.doubleclick.net",
+        1
+      ],
+      [
+        "ri.px-cloud.net",
+        1
+      ],
+      [
+        "cdn.revjet.com",
+        1
+      ],
+      [
+        "zn_42v6draxyafsjmv-homedepot.siteintercept.qualtrics.com",
+        1
+      ],
+      [
+        "gov1.siteintercept.qualtrics.com",
+        1
+      ],
+      [
+        "znbabnroqffo1d7xq-cemgsa.gov1.siteintercept.qualtrics.com",
+        1
+      ],
+      [
+        "ads.jetpackdigital.com",
+        1
+      ],
+      [
+        "micro.rubiconproject.com",
+        1
+      ]
+    ]
+  }
+}
