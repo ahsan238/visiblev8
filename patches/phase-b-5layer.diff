@@ -1,17 +1,20 @@
 --- /dev/null	2026-10-20 13:16:44.666000000 +0000
-+++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/include/v8-visv8.h	2026-12-30 15:37:38.146211687 +0000
-@@ -0,0 +1,34 @@
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/include/v8-visv8.h	2026-12-31 01:36:18.346528802 +0000
+@@ -0,0 +1,39 @@
 +#ifndef INCLUDE_V8_VISV8_H_
 +#define INCLUDE_V8_VISV8_H_
 +
 +#include <cstdint>
-+#include "v8config.h"  // NOLINT(build/include_directory)
++#include "v8-local-handle.h"  // NOLINT(build/include_directory)
++#include "v8config.h"         // NOLINT(build/include_directory)
 +
 +namespace v8 {
 +
 +class Isolate;
++class Value;
 +
 +V8_EXPORT void VisV8SetLogProfile(bool privacy_mode);
++V8_EXPORT void VisV8SetHashScriptBody(bool hash_body);
 +V8_EXPORT void VisV8LogFrameContext(Isolate* isolate, const char* frame_token,
 +                                    const char* parent_frame_token,
 +                                    const char* frame_origin,
@@ -31,18 +34,21 @@
 +                                           int origin_script_id,
 +                                           const char* async_kind);
 +V8_EXPORT uint32_t VisV8GetLastTaintId(Isolate* isolate);
++V8_EXPORT uint32_t VisV8GetValueTaintId(Isolate* isolate, Local<Value> value);
++V8_EXPORT void VisV8SetPendingMessageTaint(Isolate* isolate, uint32_t taint_id);
 +
 +}  // namespace v8
 +
 +#endif  // INCLUDE_V8_VISV8_H_
 --- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/api/api.cc.phaseb_orig	2026-12-30 15:26:53.537867872 +0000
-+++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/api/api.cc	2026-12-30 15:37:22.490603032 +0000
-@@ -12805,6 +12805,79 @@
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/api/api.cc	2026-12-31 01:36:18.554537193 +0000
+@@ -12805,6 +12805,100 @@
                                          *prop, *value);
  }
  
 +namespace internal {
 +void visv8_set_log_profile(bool privacy_mode);
++void visv8_set_hash_script_body(bool hash_body);
 +void visv8_log_frame_context(Isolate* isolate, const char* frame_token,
 +                             const char* parent_frame_token,
 +                             const char* frame_origin,
@@ -58,10 +64,16 @@
 +void visv8_set_async_origin_script_id(Isolate* isolate, int origin_script_id,
 +                                      const char* async_kind);
 +uint32_t visv8_get_last_taint_id(Isolate* isolate);
++uint32_t visv8_get_value_taint_id(Isolate* isolate, Tagged<Object> val);
++void visv8_set_pending_message_taint(Isolate* isolate, uint32_t taint_id);
 +}  // namespace internal
 +
 +V8_EXPORT void VisV8SetLogProfile(bool privacy_mode) {
 +  internal::visv8_set_log_profile(privacy_mode);
++}
++
++V8_EXPORT void VisV8SetHashScriptBody(bool hash_body) {
++  internal::visv8_set_hash_script_body(hash_body);
 +}
 +
 +V8_EXPORT void VisV8LogFrameContext(Isolate* isolate, const char* frame_token,
@@ -114,6 +126,20 @@
 +  return internal::visv8_get_last_taint_id(ConvertToInternalIsolate(isolate));
 +}
 +
++V8_EXPORT uint32_t VisV8GetValueTaintId(Isolate* isolate, Local<Value> value) {
++  if (!isolate || value.IsEmpty()) return 0;
++  internal::DirectHandle<internal::Object> obj = Utils::OpenDirectHandle(*value);
++  return internal::visv8_get_value_taint_id(ConvertToInternalIsolate(isolate),
++                                            *obj);
++}
++
++V8_EXPORT void VisV8SetPendingMessageTaint(Isolate* isolate,
++                                           uint32_t taint_id) {
++  if (!isolate) return;
++  internal::visv8_set_pending_message_taint(ConvertToInternalIsolate(isolate),
++                                            taint_id);
++}
++
  }  // namespace v8
  
  #ifdef ENABLE_SLOW_DCHECKS
@@ -153,14 +179,22 @@
  }  // namespace v8
  
 --- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/runtime/runtime-utils.cc.phaseb_orig	2026-12-30 15:26:53.544868151 +0000
-+++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/runtime/runtime-utils.cc	2026-12-30 16:41:24.832452562 +0000
-@@ -167,6 +167,113 @@
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/runtime/runtime-utils.cc	2026-12-31 01:37:59.361585321 +0000
+@@ -1,4 +1,5 @@
+ #include "src/runtime/runtime-utils.h"
++#include "src/objects/js-array-buffer-inl.h"
+ #include <unordered_map>
+ namespace v8::internal {
+ 
+@@ -167,6 +168,195 @@
  // TLS storage slot key for per-thread output streams for our trace logging
  static pthread_key_t visv8_out_key;
  
-+// --- VisibleV8 Phase B1: Privacy Log Profile & Token Bucket ---
++// --- VisibleV8 Phase B1/R2: Privacy Log Profile, Hash Script Body & Token Bucket ---
 +// 0 = unset (lazy env check), 1 = privacy (default), 2 = full
 +static std::atomic<int> g_visv8_profile_state{0};
++// 0 = follow privacy profile (ON in privacy, OFF in full), 1 = force ON, 2 = force OFF
++static std::atomic<int> g_visv8_hash_script_body{0};
 +
 +static bool visv8_is_privacy_profile() {
 +  int st = g_visv8_profile_state.load(std::memory_order_relaxed);
@@ -170,6 +204,86 @@
 +    g_visv8_profile_state.store(st, std::memory_order_relaxed);
 +  }
 +  return st == 1;
++}
++
++static bool visv8_should_hash_script_body() {
++  int st = g_visv8_hash_script_body.load(std::memory_order_relaxed);
++  if (st == 1) return true;
++  if (st == 2) return false;
++  return visv8_is_privacy_profile();
++}
++
++// Compact FIPS 180-4 SHA-256 for R2-2 (--vv8-hash-script-body)
++static std::string visv8_sha256_hex(const uint8_t* data, size_t len) {
++  static constexpr uint32_t kK[64] = {
++      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
++      0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
++      0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
++      0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
++      0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
++      0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
++      0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
++      0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
++      0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
++  };
++  auto rotr = [](uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); };
++  uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
++                   0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
++  auto process_block = [&](const uint8_t blk[64]) {
++    uint32_t w[64];
++    for (int i = 0; i < 16; ++i) {
++      w[i] = (static_cast<uint32_t>(blk[i * 4]) << 24) |
++             (static_cast<uint32_t>(blk[i * 4 + 1]) << 16) |
++             (static_cast<uint32_t>(blk[i * 4 + 2]) << 8) |
++             static_cast<uint32_t>(blk[i * 4 + 3]);
++    }
++    for (int i = 16; i < 64; ++i) {
++      uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
++      uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
++      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++    }
++    uint32_t a = h[0], b = h[1], c = h[2], d = h[3];
++    uint32_t e = h[4], f = h[5], g = h[6], hh = h[7];
++    for (int i = 0; i < 64; ++i) {
++      uint32_t S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
++      uint32_t ch = (e & f) ^ ((~e) & g);
++      uint32_t t1 = hh + S1 + ch + kK[i] + w[i];
++      uint32_t S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
++      uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
++      uint32_t t2 = S0 + maj;
++      hh = g; g = f; f = e; e = d + t1;
++      d = c; c = b; b = a; a = t1 + t2;
++    }
++    h[0] += a; h[1] += b; h[2] += c; h[3] += d;
++    h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
++  };
++  size_t off = 0;
++  while (off + 64 <= len) {
++    process_block(data + off);
++    off += 64;
++  }
++  uint8_t tail[128];
++  memset(tail, 0, sizeof(tail));
++  size_t rem = len - off;
++  if (rem > 0) memcpy(tail, data + off, rem);
++  tail[rem] = 0x80;
++  size_t total_tail = (rem < 56) ? 64 : 128;
++  uint64_t bit_len = static_cast<uint64_t>(len) * 8ULL;
++  for (int i = 0; i < 8; ++i) {
++    tail[total_tail - 1 - i] = static_cast<uint8_t>((bit_len >> (i * 8)) & 0xff);
++  }
++  process_block(tail);
++  if (total_tail == 128) process_block(tail + 64);
++  static constexpr char kHex[] = "0123456789abcdef";
++  std::string out(64, '0');
++  for (int i = 0; i < 8; ++i) {
++    for (int j = 0; j < 8; ++j) {
++      out[i * 8 + j] = kHex[(h[i] >> ((7 - j) * 4)) & 0xf];
++    }
++  }
++  return out;
 +}
 +
 +static uint64_t visv8_fnv1a(const char* s) {
@@ -268,10 +382,46 @@
  // Type used to aggregate all TLS data into one POD object
  struct VisV8TlsData {
    // Since looking up window.origin can trigger recursion, we need to know when
-@@ -205,6 +312,56 @@
+@@ -204,6 +394,105 @@
+   std::unordered_map<uint32_t, uint32_t> container_taint;
    // Per-property taint: (uint64_t(obj_id_hash) << 32) | prop_hash -> taint_id
    std::unordered_map<uint64_t, uint32_t> property_taint;
- 
++  // R2-1: Per-UTF8 string taint hash (FNV1a-64 -> taint_id) for exact URL/body check in Blink
++  std::unordered_map<uint64_t, uint32_t> utf8_taint;
++
++  uint32_t lookup_cstr_taint(const char* s) const {
++    if (!s || !s[0] || utf8_taint.empty()) return 0;
++    size_t len = strlen(s);
++    if (len < 5) return 0;
++    auto it = utf8_taint.find(visv8_fnv1a(s));
++    if (it != utf8_taint.end()) return it->second;
++    // Also check URL query parameter values (e.g. ?uid=<tainted_val>&...)
++    const char* q = strchr(s, '?');
++    if (q) {
++      const char* p = q + 1;
++      while (*p) {
++        const char* eq = strchr(p, '=');
++        const char* amp = strchr(p, '&');
++        const char* seg_end = amp ? amp : (s + len);
++        if (eq && eq < seg_end) {
++          const char* vstart = eq + 1;
++          size_t vlen = static_cast<size_t>(seg_end - vstart);
++          if (vlen >= 5 && vlen <= 512) {
++            uint64_t vh = 14695981039346656037ULL;
++            for (size_t i = 0; i < vlen; ++i) {
++              vh ^= static_cast<unsigned char>(vstart[i]);
++              vh *= 1099511628211ULL;
++            }
++            auto vit = utf8_taint.find(vh);
++            if (vit != utf8_taint.end()) return vit->second;
++          }
++        }
++        p = amp ? (amp + 1) : seg_end;
++      }
++    }
++    return 0;
++  }
++
 +  // --- Phase B1: Fixed-size per-isolate token bucket (4096 slots, O(1), zero heap alloc) ---
 +  static constexpr size_t kBucketSlots = 4096;
 +  static constexpr uint16_t kBucketCap = 8;
@@ -310,22 +460,85 @@
 +  uint32_t net_sink_seq = 0;
 +  uint32_t msg_seq = 0;
 +  uint32_t last_emitted_taint_id = 0;
++  uint32_t pending_msg_taint_id = 0;
 +  int async_origin_script_id = 0;
++  int pending_microtask_origin_sid = 0;
 +  const char* async_kind = nullptr;
 +  std::vector<std::string> seen_frame_tokens;
++  // R2-2: Dedup 'a' async edges per isolate: (origin_sid, current_sid, kind_hash)
++  std::unordered_map<uint64_t, bool> seen_async_edges;
 +
 +  void maybe_log_async_attribution(int current_sid) {
 +    if (async_origin_script_id > 0 && async_origin_script_id != current_sid) {
++      const char* kind = async_kind ? async_kind : "async";
++      uint64_t key =
++          (static_cast<uint64_t>(static_cast<uint32_t>(async_origin_script_id))
++           << 32) ^
++          (static_cast<uint64_t>(static_cast<uint32_t>(current_sid)) << 8) ^
++          (visv8_fnv1a(kind) & 0xffULL);
++      if (seen_async_edges.find(key) != seen_async_edges.end()) return;
++      if (seen_async_edges.size() < 4096) {
++        seen_async_edges[key] = true;
++      }
 +      log << 'a' << async_origin_script_id << ':' << current_sid << ':';
-+      visv8_write_escaped(log, async_kind ? async_kind : "async", 32);
++      visv8_write_escaped(log, kind, 32);
 +      log << '\n';
 +    }
 +  }
-+
+ 
    static uint32_t get_key_hash(Isolate* isolate, Tagged<Object> key) {
      if (IsSmi(key)) return static_cast<uint32_t>(Cast<Smi>(key).value());
-     if (IsName(key)) return Cast<Name>(key)->EnsureHash();
-@@ -314,10 +471,19 @@
+@@ -243,6 +532,18 @@
+           if (cit != container_taint.end()) return cit->second;
+         }
+       }
++      // R2-4: Check underlying ArrayBuffer for TypedArray / DataView views
++      if (IsJSArrayBufferView(val)) {
++        Tagged<Object> buf = Cast<JSArrayBufferView>(val)->buffer();
++        if (IsJSReceiver(buf)) {
++          Tagged<Object> bhash = Cast<JSReceiver>(buf)->GetIdentityHash();
++          if (IsSmi(bhash)) {
++            uint32_t bh = static_cast<uint32_t>(Cast<Smi>(bhash).value());
++            auto bit = object_taint.find(bh);
++            if (bit != object_taint.end()) return bit->second;
++          }
++        }
++      }
+     }
+     return 0;
+   }
+@@ -253,6 +554,13 @@
+       Tagged<String> s = Cast<String>(val);
+       if (is_taintable_string(s)) {
+         string_taint[s->EnsureHash()] = tid;
++        // R2-1: Also index UTF-8 FNV1a hash for exact per-URL check in Blink
++        if (utf8_taint.size() < 32768 && s->length() <= 1024) {
++          auto cstr = s->ToCString();
++          if (cstr && cstr.get()[0]) {
++            utf8_taint[visv8_fnv1a(cstr.get())] = tid;
++          }
++        }
+         return true;
+       }
+       return false;
+@@ -262,6 +570,16 @@
+       uint32_t h = static_cast<uint32_t>(
+           rcvr->GetOrCreateIdentityHash(isolate).value());
+       object_taint[h] = tid;
++      // R2-4: Propagate taint onto underlying ArrayBuffer backing store
++      if (IsJSArrayBufferView(*rcvr)) {
++        Tagged<Object> buf = Cast<JSArrayBufferView>(*rcvr)->buffer();
++        if (IsJSReceiver(buf)) {
++          Handle<JSReceiver> brcvr(Cast<JSReceiver>(buf), isolate);
++          uint32_t bh = static_cast<uint32_t>(
++              brcvr->GetOrCreateIdentityHash(isolate).value());
++          object_taint[bh] = tid;
++        }
++      }
+       return true;
+     }
+     return false;
+@@ -314,10 +632,19 @@
      return 0;
    }
  
@@ -345,10 +558,11 @@
      log << "t~" << merged << ':' << t1 << ':' << t2 << '\n';
      return merged;
    }
-@@ -381,6 +547,10 @@
+@@ -381,6 +708,11 @@
      std::ostringstream().swap(last_origin_url);
      last_script_id = -1;
      isolate_changed = true;
++    seen_async_edges.clear();
 +    for (size_t i = 0; i < kBucketSlots; ++i) {
 +      noise_buckets[i].key = 0;
 +      noise_buckets[i].count = 0;
@@ -356,7 +570,29 @@
    }
  
    // Log the current "last_isolate"
-@@ -665,6 +835,74 @@
+@@ -430,9 +762,19 @@
+       visv8_to_string(isolate, log, script->name());
+     }
+ 
+-    // Always finish with the source code (unquoted)
++    // R2-2: Under --vv8-hash-script-body (default in privacy mode), emit
++    // sha256:<64hex>:<byte_len> instead of dumping 200KB-2MB raw minified JS.
+     log << ':';
+-    visv8_to_string(isolate, log, script->source(), false);
++    if (visv8_should_hash_script_body() && IsString(script->source())) {
++      Tagged<String> src = Cast<String>(script->source());
++      auto cstr = src->ToCString();
++      const uint8_t* ptr =
++          cstr ? reinterpret_cast<const uint8_t*>(cstr.get()) : nullptr;
++      size_t blen = ptr ? strlen(cstr.get()) : 0;
++      log << "sha256:" << visv8_sha256_hex(ptr, blen) << ':' << blen;
++    } else {
++      visv8_to_string(isolate, log, script->source(), false);
++    }
+     log << '\n';
+   }
+ 
+@@ -665,6 +1007,74 @@
            (itype == JS_API_OBJECT_TYPE));
  }
  
@@ -431,7 +667,7 @@
  // Helper to log property get (for easy extern access by the Reflect.get
  // builtin)
  void visv8_log_property_get(Isolate *isolate, int call_site, Tagged<Object> obj,
-@@ -673,6 +911,10 @@
+@@ -673,6 +1083,10 @@
    VisV8TlsData *tls = static_cast<VisV8TlsData *>(pthread_getspecific(visv8_out_key));
  
    if (visv8_should_log_object(obj)) {
@@ -442,7 +678,7 @@
      VisV8Logger vlog(vctx);
      // Peek at the call stack to see our offset within the active script
      if (call_site < 0) {
-@@ -682,17 +924,17 @@
+@@ -682,17 +1096,17 @@
        }
      }
  
@@ -462,7 +698,7 @@
        if (!existing) {
          uint32_t tid = tls->next_taint_id++;
          if (tls->set_taint(isolate, value, tid)) {
-@@ -724,6 +966,10 @@
+@@ -724,6 +1138,10 @@
    VisV8TlsData *tls = static_cast<VisV8TlsData *>(pthread_getspecific(visv8_out_key));
  
    if (visv8_should_log_object(obj)) {
@@ -473,7 +709,7 @@
      VisV8Logger vlog(vctx);
      if (call_site < 0) {
        DebuggableStackFrameIterator it(isolate);
-@@ -732,16 +978,20 @@
+@@ -732,16 +1150,20 @@
        }
      }
  
@@ -496,7 +732,7 @@
        vlog.out() << "t!" << call_site << ":s:";
        visv8_to_string(isolate, vlog.out(), obj);
        vlog.out() << ':';
-@@ -766,6 +1016,19 @@
+@@ -766,6 +1188,19 @@
  
    // Do all this logging business ONLY if we are NOT recursive
    if (!vctx.is_recursive()) {
@@ -516,7 +752,7 @@
      VisV8Logger vlog(vctx);
  
      DebuggableStackFrameIterator it(isolate);
-@@ -781,19 +1044,22 @@
+@@ -781,19 +1216,22 @@
        vlog.out() << ':';
        visv8_to_string(isolate, vlog.out(), receiver);
      }
@@ -542,10 +778,33 @@
            vlog.out() << "t!" << call_site << ":c:";
            visv8_to_string(isolate, vlog.out(), func);
            vlog.out() << ':' << i << ':' << tid << '\n';
-@@ -821,14 +1087,21 @@
-   // 1. If callee is a host/Blink API function (e.g. canvas.toDataURL(), localStorage.getItem()):
-   //    Log its return value ('r' record for Path A) and register it as a taint source ('t+').
+@@ -818,17 +1256,63 @@
+   VisV8TlsData *tls = static_cast<VisV8TlsData *>(pthread_getspecific(visv8_out_key));
+   if (!tls) return;
+ 
+-  // 1. If callee is a host/Blink API function (e.g. canvas.toDataURL(), localStorage.getItem()):
+-  //    Log its return value ('r' record for Path A) and register it as a taint source ('t+').
++  // 1. If callee is a host/Blink API function (e.g. canvas.toDataURL(), localStorage.getItem(), TextEncoder.encode()):
++  //    Log its return value ('r' record for Path A), propagate argument taint (R2-4), and register new taint source ('t+').
    if (sfi->IsApiFunction()) {
++    // R2-4: Propagate taint from arguments -> return value across Blink APIs
++    // (TextEncoder.encode -> Uint8Array/ArrayBuffer, TextDecoder.decode -> String, btoa/atob, etc.)
++    uint32_t arg_combined = 0;
++    for (int i = 0; i < call_argc; ++i) {
++      uint32_t at = tls->get_taint(isolate, call_args[i], true);
++      if (at) {
++        if (arg_combined && arg_combined != at) {
++          VisV8Logger vlog(vctx);
++          arg_combined = tls->merge_taints(isolate, arg_combined, at);
++        } else {
++          arg_combined = at;
++        }
++      }
++    }
++    if (arg_combined) {
++      tls->set_taint(isolate, ret_val, arg_combined);
++    }
++
 +    uint32_t existing_ret = tls->get_taint(isolate, ret_val, false);
 +    Tagged<Object> recv = (call_argc > 0) ? call_args[0] : Tagged<Object>();
 +    if (!visv8_should_emit_api_call(isolate, tls, Cast<HeapObject>(callee),
@@ -562,11 +821,32 @@
      vlog.out() << '\n';
  
 -    if (!IsJSFunction(ret_val) && !tls->get_taint(isolate, ret_val, false)) {
++    // R2-3: Emit Storage.getItem key + bounded return value for read-side entropy
++    if (call_argc >= 2 && IsString(ret_val) && IsJSReceiver(recv)) {
++      Tagged<String> fname = sfi->Name();
++      auto fn_c = fname->ToCString();
++      if (fn_c && strcmp(fn_c.get(), "getItem") == 0) {
++        HandleScope hs(isolate);
++        Handle<JSReceiver> rcvr(Cast<JSReceiver>(recv), isolate);
++        DirectHandle<String> ctor = JSReceiver::GetConstructorName(isolate, rcvr);
++        auto ctor_c = ctor.is_null() ? nullptr : ctor->ToCString();
++        if (ctor_c && strcmp(ctor_c.get(), "Storage") == 0) {
++          vlog.out() << 'c' << call_site << ":%getItem:";
++          visv8_to_string(isolate, vlog.out(), recv);
++          vlog.out() << ':';
++          visv8_to_string(isolate, vlog.out(), call_args[1], true, 128);
++          vlog.out() << ':';
++          visv8_to_string(isolate, vlog.out(), ret_val, true, 256);
++          vlog.out() << '\n';
++        }
++      }
++    }
++
 +    if (!IsJSFunction(ret_val) && !existing_ret) {
        uint32_t tid = tls->next_taint_id++;
        if (tls->set_taint(isolate, ret_val, tid)) {
          vlog.out() << "t+" << tid << ':' << call_site << ":api:";
-@@ -968,4 +1241,129 @@
+@@ -968,4 +1452,176 @@
    }
  }
  
@@ -575,6 +855,41 @@
 +// =========================================================================
 +void visv8_set_log_profile(bool privacy_mode) {
 +  g_visv8_profile_state.store(privacy_mode ? 1 : 2, std::memory_order_relaxed);
++}
++
++void visv8_set_hash_script_body(bool hash_body) {
++  g_visv8_hash_script_body.store(hash_body ? 1 : 2, std::memory_order_relaxed);
++}
++
++uint32_t visv8_get_value_taint_id(Isolate* isolate, Tagged<Object> val) {
++  if (!isolate) return 0;
++  VisV8TlsData* tls =
++      static_cast<VisV8TlsData*>(pthread_getspecific(visv8_out_key));
++  if (!tls) return 0;
++  return tls->get_taint(isolate, val, true);
++}
++
++void visv8_set_pending_message_taint(Isolate* isolate, uint32_t taint_id) {
++  VisV8TlsData* tls =
++      static_cast<VisV8TlsData*>(pthread_getspecific(visv8_out_key));
++  if (tls) tls->pending_msg_taint_id = taint_id;
++}
++
++void visv8_record_microtask_enqueue() {
++  VisV8TlsData* tls =
++      static_cast<VisV8TlsData*>(pthread_getspecific(visv8_out_key));
++  if (tls && tls->last_script_id > 0) {
++    tls->pending_microtask_origin_sid = tls->last_script_id;
++  }
++}
++
++int visv8_consume_microtask_origin_sid() {
++  VisV8TlsData* tls =
++      static_cast<VisV8TlsData*>(pthread_getspecific(visv8_out_key));
++  if (!tls) return 0;
++  int sid = tls->pending_microtask_origin_sid;
++  tls->pending_microtask_origin_sid = 0;
++  return sid;
 +}
 +
 +int visv8_get_current_script_id(Isolate* isolate) {
@@ -652,7 +967,8 @@
 +  }
 +  tls->maybe_log_async_attribution(sid);
 +  uint32_t seq = ++tls->net_sink_seq;
-+  uint32_t tid = tls->last_emitted_taint_id;
++  // R2-1: True per-request URL taint only; 0 for HTML parser resources (sid == 0)
++  uint32_t tid = (sid > 0) ? tls->lookup_cstr_taint(url) : 0;
 +  tls->log << 'q' << seq << ':' << sid << ':';
 +  visv8_write_escaped(tls->log, devtools_request_id, 96);
 +  tls->log << ':';
@@ -668,6 +984,15 @@
 +                                     const char* target_origin,
 +                                     const char* key_sig, uint32_t taint_id) {
 +  if (!isolate) return;
++  // R2-2: Skip same-frame postmessage_local yield noise (React/MessageChannel)
++  if (channel_kind && strcmp(channel_kind, "postmessage_local") == 0 &&
++      sender_frame_token && receiver_frame_token && sender_frame_token[0] &&
++      strcmp(sender_frame_token, receiver_frame_token) == 0) {
++    VisV8TlsData* tls_skip =
++        static_cast<VisV8TlsData*>(pthread_getspecific(visv8_out_key));
++    if (tls_skip) tls_skip->pending_msg_taint_id = 0;
++    return;
++  }
 +  VisV8Context vctx(isolate);
 +  if (vctx.is_recursive()) return;
 +  VisV8TlsData* tls =
@@ -679,7 +1004,9 @@
 +  }
 +  tls->maybe_log_async_attribution(sid);
 +  uint32_t seq = ++tls->msg_seq;
-+  uint32_t tid = taint_id ? taint_id : tls->last_emitted_taint_id;
++  // R2-1: True per-message payload taint only (consume pending_msg_taint_id, never high-water mark)
++  uint32_t tid = taint_id ? taint_id : tls->pending_msg_taint_id;
++  tls->pending_msg_taint_id = 0;
 +  tls->log << 'm' << seq << ':' << sid << ':';
 +  visv8_write_escaped(tls->log, channel_kind ? channel_kind : "postmessage", 32);
 +  tls->log << ':';
@@ -696,8 +1023,39 @@
 +}
 +
  }  // namespace v8::internal
+--- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/execution/microtask-queue.cc.phaseb_orig	2026-12-31 01:35:54.832579261 +0000
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/v8/src/execution/microtask-queue.cc	2026-12-31 01:36:18.775546107 +0000
+@@ -127,6 +127,9 @@
+   DCHECK_LT(size_, capacity_);
+   ring_buffer_[(start_ + size_) % capacity_] = microtask.ptr();
+   ++size_;
++  // VisibleV8 Phase B R2-4: record active script ID as pending promise origin (in-memory only)
++  extern void visv8_record_microtask_enqueue();
++  visv8_record_microtask_enqueue();
+ }
+ 
+ bool MicrotaskQueue::ShouldPerformCheckpoint(v8::Isolate* v8_isolate) const {
+@@ -160,7 +163,18 @@
+     microtasks_scope.emplace(v8_isolate, this,
+                              v8::MicrotasksScope::kDoNotRunMicrotasks);
+   }
++  extern int visv8_consume_microtask_origin_sid();
++  extern void visv8_set_async_origin_script_id(Isolate* isolate,
++                                               int origin_script_id,
++                                               const char* async_kind);
++  int vv8_promise_origin = visv8_consume_microtask_origin_sid();
++  if (vv8_promise_origin > 0) {
++    visv8_set_async_origin_script_id(isolate, vv8_promise_origin, "promise");
++  }
+   RunMicrotasks(isolate);
++  if (vv8_promise_origin > 0) {
++    visv8_set_async_origin_script_id(isolate, 0, nullptr);
++  }
+   isolate->ClearKeptObjects();
+ }
+ 
 --- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/bindings/core/v8/v8_initializer.cc.phaseb_orig	2026-12-30 15:26:53.566869031 +0000
-+++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/bindings/core/v8/v8_initializer.cc	2026-12-30 15:37:38.456223737 +0000
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/bindings/core/v8/v8_initializer.cc	2026-12-31 01:36:18.877550222 +0000
 @@ -23,7 +23,9 @@
   * THE POSSIBILITY OF SUCH DAMAGE.
   */
@@ -708,17 +1066,21 @@
  
  #include <algorithm>
  #include <limits>
-@@ -882,6 +884,15 @@
+@@ -882,6 +884,19 @@
  
  // static
  void V8Initializer::InitializeV8Common(v8::Isolate* isolate) {
-+  // VisibleV8 Phase B1: propagate --vv8-log-profile=privacy|full into V8
++  // VisibleV8 Phase B1/R2: propagate --vv8-log-profile & --vv8-hash-script-body into V8
 +  if (const auto* cmd = base::CommandLine::ForCurrentProcess()) {
 +    std::string profile = cmd->GetSwitchValueASCII("vv8-log-profile");
 +    if (profile == "full") {
 +      v8::VisV8SetLogProfile(false);
 +    } else if (profile == "privacy") {
 +      v8::VisV8SetLogProfile(true);
++    }
++    if (cmd->HasSwitch("vv8-hash-script-body")) {
++      std::string hv = cmd->GetSwitchValueASCII("vv8-hash-script-body");
++      v8::VisV8SetHashScriptBody(hv != "0" && hv != "false");
 +    }
 +  }
    // Set up garbage collection before setting up anything else as V8 may trigger
@@ -819,6 +1181,26 @@
    }
  
    // CSP may change the url, if Upgrade-Insecure-Request is enforced for
+--- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/core/frame/dom_window.cc.phaseb_orig	2026-12-31 01:35:54.836579423 +0000
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/core/frame/dom_window.cc	2026-12-31 01:36:18.974554135 +0000
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "third_party/blink/renderer/core/frame/dom_window.h"
++#include "v8/include/v8-visv8.h"
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -455,6 +456,9 @@
+   if (exception_state.HadException())
+     return;
+   DCHECK(serialized_message);
++  // VisibleV8 Phase B R2-1: record exact per-payload taint for postMessage
++  v8::VisV8SetPendingMessageTaint(
++      isolate, v8::VisV8GetValueTaintId(isolate, message.V8Value()));
+   DoPostMessage(std::move(serialized_message), transferables.message_ports,
+                 options, incumbent_window, exception_state);
+ }
 --- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/core/frame/local_dom_window.cc.phaseb_orig	2026-12-30 15:26:53.576869431 +0000
 +++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/core/frame/local_dom_window.cc	2026-12-30 15:37:38.656231511 +0000
 @@ -25,6 +25,7 @@
@@ -885,7 +1267,7 @@
    // cross-process should only be sent after the current script finishes
    // running, to preserve relative ordering of IPCs.  See
 --- /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/modules/broadcastchannel/broadcast_channel.cc.phaseb_orig	2026-12-30 15:26:53.582869671 +0000
-+++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/modules/broadcastchannel/broadcast_channel.cc	2026-12-30 15:37:38.801237147 +0000
++++ /home/azafar2/visiblev8-tracker/builder/build/156.0.8078.79/src/third_party/blink/renderer/modules/broadcastchannel/broadcast_channel.cc	2026-12-31 01:36:19.088558733 +0000
 @@ -3,6 +3,7 @@
  // found in the LICENSE file.
  
@@ -894,7 +1276,7 @@
  
  #include "base/metrics/histogram_functions.h"
  #include "base/notreached.h"
-@@ -106,6 +107,20 @@
+@@ -106,6 +107,22 @@
    if (exception_state.HadException())
      return;
  
@@ -907,9 +1289,11 @@
 +      }
 +    }
 +    std::string cname = name_.Utf8();
++    uint32_t payload_tid =
++        v8::VisV8GetValueTaintId(message.GetIsolate(), message.V8Value());
 +    v8::VisV8LogCrossContextMessage(message.GetIsolate(),
 +                                    "broadcast_channel", stok.c_str(), "",
-+                                    cname.c_str(), cname.c_str(), 0);
++                                    cname.c_str(), cname.c_str(), payload_tid);
 +  }
 +
    // Defer postMessage() from a prerendered page until page activation.
